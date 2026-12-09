@@ -4,8 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
+  <!-- 보안: 이 페이지가 접속할 수 있는 주소를 제한함. 새 외부 주소(이미지·글꼴·API)를 쓰면 여기에 추가해야 동작함 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src data:; connect-src https://hook.us2.make.com https://www.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="strict-origin">
   <title>직원 숙소 예약 신청 | 이노시뮬레이션</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" integrity="sha384-ei/b2Mz3F5J8nqTvpKS89CkzDCuD7Cc+/F+OsaPUKItzHgLNKnGq3rjtYq/B7RnO" crossorigin="anonymous" referrerpolicy="no-referrer">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -387,7 +390,7 @@
       <h1>INNO 제주 <span>STAY RE:</span></h1>
     </div>
     <nav class="tabs">
-      <a class="tab" href="https://buttered-chip-c1c.notion.site/Stay-Re-37f70d8517f8802687c7d41e9fdd37da" target="_blank">이용안내</a>
+      <a class="tab" href="https://buttered-chip-c1c.notion.site/Stay-Re-37f70d8517f8802687c7d41e9fdd37da" target="_blank" rel="noopener noreferrer">이용안내</a>
       <a class="tab active" href="#">예약신청</a>
     </nav>
   </header>
@@ -421,7 +424,7 @@
         </button>
         <div class="db-mid">
           <span class="db-nights" id="dbNights"></span>
-          <button type="button" class="clear-btn" onclick="clearSelection()">초기화</button>
+          <button type="button" class="clear-btn" id="clearBtn">초기화</button>
         </div>
         <button type="button" class="db-box out" id="dbOut">
           <div class="db-date empty" id="dbOutDate"></div>
@@ -432,9 +435,9 @@
       <div class="cal-wrapper">
         <div>
           <div class="month-nav">
-            <button class="nav-btn" id="prevBtn" onclick="prevMonth()">‹</button>
+            <button type="button" class="nav-btn" id="prevBtn" aria-label="이전 달">‹</button>
             <div class="month-title" id="monthTitle"></div>
-            <button class="nav-btn" onclick="nextMonth()">›</button>
+            <button type="button" class="nav-btn" id="nextBtn" aria-label="다음 달">›</button>
           </div>
           <div class="weekdays">
             <div class="wd">일</div><div class="wd">월</div><div class="wd">화</div>
@@ -455,6 +458,7 @@
       <div class="blocked-notice" id="blockedNotice">
         ⛔ 선택하신 기간 중 이미 예약된 날짜가 포함되어 있습니다. 다른 날짜를 선택해 주세요.
       </div>
+      <div class="err-msg" id="calErr" style="display:none;margin-top:8px;">예약불가일을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.</div>
       <div class="err-msg" id="dateErr" style="display:none;margin-top:8px;">입실일과 퇴실일을 모두 선택해 주세요.</div>
     </div>
 
@@ -468,8 +472,8 @@
         <div class="form-group">
           <label for="name">이름 <span class="req">*</span></label>
           <div>
-            <input type="text" id="name" autocomplete="name">
-            <div class="err-msg" id="nameErr">이름을 입력해 주세요.</div>
+            <input type="text" id="name" autocomplete="name" maxlength="20">
+            <div class="err-msg" id="nameErr">이름을 입력해 주세요. (한글·영문 20자 이내)</div>
           </div>
         </div>
         <div class="form-group">
@@ -489,8 +493,8 @@
         <div class="form-group">
           <label for="email">회사 이메일 <span class="req">*</span></label>
           <div>
-            <input type="text" id="email" placeholder="****@innosim.com" autocomplete="email" autocapitalize="off" inputmode="email">
-            <div class="err-msg" id="emailErr">올바른 이메일 주소를 입력해 주세요.</div>
+            <input type="text" id="email" placeholder="****@innosim.com" autocomplete="email" autocapitalize="off" inputmode="email" maxlength="64">
+            <div class="err-msg" id="emailErr">회사 이메일(@innosim.com)을 입력해 주세요.</div>
           </div>
         </div>
         <div class="form-group">
@@ -501,6 +505,10 @@
           </div>
         </div>
       </div>
+      <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
+        <label for="website">웹사이트(비워 두세요)</label>
+        <input type="text" id="website" tabindex="-1" autocomplete="off">
+      </div>
       <div class="phase1-notice" id="phase1Notice">
         ⚠️ <strong>Phase 1 우선 신청 기간</strong>입니다. 이 기간은 전체 재직 기간 중 숙소를 한 번도 이용하지 않은 직원을 위한 우선 신청 기간입니다. 이용 이력이 확인될 경우 신청이 취소될 수 있습니다.
       </div>
@@ -509,7 +517,7 @@
     <!-- Submit -->
     <div class="submit-bar">
       <p class="submit-note">신청 후 경영지원팀에서 최종 확인 후 확정 안내드립니다.</p>
-      <button class="submit-btn" id="submitBtn" onclick="submitForm()">신청서 제출하기</button>
+      <button type="button" class="submit-btn" id="submitBtn">신청서 제출하기</button>
     </div>
   </div>
 
@@ -532,6 +540,8 @@
 <script>
 /* =========================================================
    ★ HR 담당자 설정 영역 (매 반기마다 수정)
+   - 이 페이지의 소스는 누구나 볼 수 있음. 비밀값(비밀번호·개인 연락처 등)은 넣지 않음.
+   - 웹훅 주소를 바꾸면 운영 매뉴얼의 "주요 ID·주소"도 같이 고침.
    ========================================================= */
 const CONFIG = {
   webhookUrl: 'https://hook.us2.make.com/x2u623jlslsmyt7rk4g9ocaedq2nc4wk',
@@ -553,11 +563,20 @@ const CONFIG = {
   pricePerNight: 50000,
   maxCost:       200000,
 
+  // ★ 신청 가능한 회사 이메일 도메인 (Make 01 시나리오 필터와 같은 값이어야 함)
+  emailDomain: 'innosim.com',
+
   // ★ Google Calendar API 설정
+  //   - 이 키는 공개되는 값이므로 Google Cloud 콘솔에서 반드시
+  //     ① API 제한: Google Calendar API만 ② 웹사이트 제한: 이 페이지 주소만 으로 묶어 둠
+  //   - 예약불가일 캘린더는 "공개 - 일정 세부정보 숨기기(바쁨/한가함만)"로 공유함.
+  //     이 페이지는 일정 제목을 읽지 않고 freeBusy(바쁜 시간)만 조회함.
   gcalApiKey: 'AIzaSyDw_8OGTjnh9OzBD3bbecLHZXuTMdzLXBk',
   gcalIds: [
     'babbd2096f9bb2c81dfec6b689fd6d227799bbad99cf236f5fe906a8677483e9@group.calendar.google.com' // 예약불가일(웹표시용)
   ],
+  lookAheadDays: 365,   // 예약불가일 조회 기간
+  timeZone: 'Asia/Seoul',
 
   bookedRanges: []  // Google Calendar에서 자동으로 채워짐
 };
@@ -566,9 +585,19 @@ const CONFIG = {
 const $ = id => document.getElementById(id);
 const WEEKDAYS = ['일','월','화','수','목','금','토'];
 
+// 입력값 규칙 (Make 01 시나리오 필터와 같은 규칙)
+const RULES = {
+  name:  /^[가-힣a-zA-Z][가-힣a-zA-Z .\-]{0,19}$/,
+  phone: /^010\d{8}$/,
+  depts: ['CMO', 'CTO', 'CPO', 'CFO', '기타']
+};
+const FETCH_TIMEOUT_MS = 15000;
+
 // ── State ──────────────────────────────────────────────────
 let viewYear, viewMonth;
 let checkIn = null, checkOut = null, hoverDate = null;
+let calendarLoaded = false;   // 예약불가일을 한 번이라도 정상 조회했는지
+let submitting = false;
 const today = new Date(); today.setHours(0,0,0,0);
 
 // ── Init ──────────────────────────────────────────────────
@@ -583,6 +612,15 @@ function init() {
   // 입실 영역 클릭: 처음부터 다시 선택 / 퇴실 영역 클릭: 퇴실일만 다시 선택
   $('dbIn').addEventListener('click', clearSelection);
   $('dbOut').addEventListener('click', clearCheckOut);
+  $('clearBtn').addEventListener('click', clearSelection);
+  $('prevBtn').addEventListener('click', prevMonth);
+  $('nextBtn').addEventListener('click', nextMonth);
+  $('submitBtn').addEventListener('click', submitForm);
+  // 휴대폰 번호는 숫자만 남김
+  $('phone').addEventListener('input', e => {
+    const v = e.target.value.replace(/\D/g, '').slice(0, 11);
+    if (v !== e.target.value) e.target.value = v;
+  });
 
   renderPhase();
   fetchPhaseInfo();
@@ -601,46 +639,79 @@ function revealWhenFontsReady() {
   Promise.all(['400', '500', '700'].map(w => document.fonts.load(w + ' 14px Pretendard'))).then(show, show);
 }
 
-// ── Google Calendar 예약불가일 조회 ───────────────────────
+// ── 공통 fetch (시간 제한, 쿠키·캐시 미사용) ──────────────
+async function safeFetch(url, options = {}) {
+  const ctrl  = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, Object.assign({
+      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: ctrl.signal
+    }, options));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ── Google Calendar 예약불가일 조회 (freeBusy: 바쁜 시간만, 일정 제목·설명은 받지 않음) ──
+// freeBusy 는 한 번에 최대 90일까지 조회되므로 기간을 나눠 조회한다.
+// 성공하면 true, 하나라도 실패하면 false 를 돌려준다 (실패 시 기존 표시값 유지).
 async function fetchCalendarEvents() {
-  const timeMin = new Date().toISOString();
-  const timeMax = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-  const ranges  = [];
-
-  for (const calId of CONFIG.gcalIds) {
-    const url = "https://www.googleapis.com/calendar/v3/calendars/"
-      + encodeURIComponent(calId)
-      + "/events?key=" + CONFIG.gcalApiKey
-      + "&timeMin=" + timeMin
-      + "&timeMax=" + timeMax
-      + "&singleEvents=true&orderBy=startTime";
-
-    try {
-      const res  = await fetch(url);
-      const data = await res.json();
-
-      if (data.items && data.items.length > 0) {
-        for (const event of data.items) {
-          const startStr = event.start.date || (event.start.dateTime || "").split("T")[0];
-          let   endStr   = event.end.date   || (event.end.dateTime   || "").split("T")[0];
-
-          if (startStr && endStr) {
-            if (event.end.date) {
-              const endDate = new Date(endStr + "T00:00:00");
-              endDate.setDate(endDate.getDate() - 1);
-              endStr = toISO(endDate);
-            }
-            ranges.push({ start: startStr, end: endStr });
-          }
-        }
-      }
-    } catch (e) {
-      console.warn("캘린더 조회 오류:", calId, e);
-    }
+  const DAY = 864e5, CHUNK = 90;
+  const start = new Date(today);
+  const jobs = [];
+  for (let off = 0; off < CONFIG.lookAheadDays; off += CHUNK) {
+    const from = new Date(start.getTime() + off * DAY);
+    const to   = new Date(start.getTime() + Math.min(off + CHUNK, CONFIG.lookAheadDays) * DAY);
+    jobs.push(fetchBusy(from, to));
   }
 
-  CONFIG.bookedRanges = ranges;
-  renderCalendar();
+  try {
+    const parts  = await Promise.all(jobs);
+    const ranges = [];
+    parts.flat().forEach(b => {
+      const s = new Date(b.start), e = new Date(b.end);
+      if (isNaN(s) || isNaN(e) || e <= s) return;
+      // 바쁜 구간 [s, e) 에 걸친 날짜를 모두 예약불가로 본다
+      const first = new Date(s); first.setHours(0,0,0,0);
+      const last  = new Date(e.getTime() - 1); last.setHours(0,0,0,0);
+      ranges.push({ start: toISO(first), end: toISO(last) });
+    });
+    CONFIG.bookedRanges = ranges;
+    calendarLoaded = true;
+    $('calErr').style.display = 'none';
+    renderCalendar();
+    updateSummary();
+    return true;
+  } catch (e) {
+    console.warn('예약불가일 조회 오류:', e);
+    $('calErr').style.display = 'block';
+    return false;
+  }
+}
+
+async function fetchBusy(from, to) {
+  const res = await safeFetch(
+    'https://www.googleapis.com/calendar/v3/freeBusy?key=' + encodeURIComponent(CONFIG.gcalApiKey),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        timeMin: from.toISOString(),
+        timeMax: to.toISOString(),
+        timeZone: CONFIG.timeZone,
+        items: CONFIG.gcalIds.map(id => ({ id }))
+      })
+    }
+  );
+  if (!res.ok) throw new Error('freeBusy 응답 오류: ' + res.status);
+  const data = await res.json();
+  const busy = [];
+  for (const id of CONFIG.gcalIds) {
+    const cal = data.calendars && data.calendars[id];
+    if (!cal || (cal.errors && cal.errors.length)) throw new Error('캘린더 조회 불가: ' + JSON.stringify(cal && cal.errors));
+    (cal.busy || []).forEach(b => busy.push(b));
+  }
+  return busy;
 }
 
 // ── Calendar event delegation (컨테이너에 한 번만 등록) ──────
@@ -683,13 +754,15 @@ function renderPhase() {
   if (getPhase() === 1) $('phase1Notice').style.display = 'block';
 }
 
-// ★ 상단 안내 문구는 노션 시스템설정 DB의 PhaseInfo 값을 가져와 표시
+// ★ 상단 안내 문구는 노션 시스템설정 DB의 PhaseInfo 값을 가져와 표시 (글자로만 표시)
 async function fetchPhaseInfo() {
   const nameEl = $('phaseName');
   try {
-    const res  = await fetch(CONFIG.phaseInfoUrl);
+    const res  = await safeFetch(CONFIG.phaseInfoUrl);
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    nameEl.textContent = data.phaseName || '안내 정보 없음';
+    const txt  = (typeof data.phaseName === 'string') ? data.phaseName.slice(0, 200) : '';
+    nameEl.textContent = txt || '안내 정보 없음';
   } catch (e) {
     nameEl.textContent = '안내 정보를 불러오지 못했습니다';
   }
@@ -703,7 +776,7 @@ function renderCalendar() {
 }
 
 function renderMonth(container, year, month) {
-  container.innerHTML = '';
+  container.replaceChildren();
   const firstDay    = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -808,14 +881,14 @@ function updateSummary() {
   // 선택 기간에 예약불가일이 있으면 안내하고 제출을 막는다
   const hasBlocked = !!stay && rangeHasBlockedDate(checkIn, checkOut);
   $('blockedNotice').style.display = hasBlocked ? 'block' : 'none';
-  $('submitBtn').disabled = hasBlocked;
+  $('submitBtn').disabled = hasBlocked || submitting;
 }
 
 // ── Booked date check ─────────────────────────────────────
 function isBookedDate(date) {
   return CONFIG.bookedRanges.some(r => {
-    const s = new Date(r.start); s.setHours(0,0,0,0);
-    const e = new Date(r.end);   e.setHours(0,0,0,0);
+    const s = new Date(r.start + 'T00:00:00');
+    const e = new Date(r.end   + 'T00:00:00');
     return date >= s && date <= e;
   });
 }
@@ -833,6 +906,11 @@ function rangeHasBlockedDate(start, end) {
 // ── Validation ────────────────────────────────────────────
 function showErr(id, show) { $(id).style.display = show ? 'block' : 'none'; }
 
+function isCompanyEmail(email) {
+  const domain = CONFIG.emailDomain.toLowerCase().replace(/\./g, '\\.');
+  return email.length <= 64 && new RegExp('^[A-Za-z0-9._%+\\-]+@' + domain + '$', 'i').test(email);
+}
+
 function validate() {
   let ok = true;
   const name  = $('name').value.trim();
@@ -840,29 +918,45 @@ function validate() {
   const email = $('email').value.trim();
   const phone = $('phone').value.trim();
 
-  if (!name)                                             { showErr('nameErr', true);  ok = false; } else showErr('nameErr', false);
-  if (!dept)                                             { showErr('deptErr', true);  ok = false; } else showErr('deptErr', false);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))        { showErr('emailErr', true); ok = false; } else showErr('emailErr', false);
-  if (!/^010\d{8}$/.test(phone))                        { showErr('phoneErr', true); ok = false; } else showErr('phoneErr', false);
-  if (!checkIn || !checkOut)                             { showErr('dateErr', true);  ok = false; } else showErr('dateErr', false);
+  if (!RULES.name.test(name))                            { showErr('nameErr', true);  ok = false; } else showErr('nameErr', false);
+  if (!RULES.depts.includes(dept))                       { showErr('deptErr', true);  ok = false; } else showErr('deptErr', false);
+  if (!isCompanyEmail(email))                            { showErr('emailErr', true); ok = false; } else showErr('emailErr', false);
+  if (!RULES.phone.test(phone))                          { showErr('phoneErr', true); ok = false; } else showErr('phoneErr', false);
+  const datesOk = checkIn && checkOut && checkIn >= today && checkOut > checkIn;
+  if (!datesOk)                                          { showErr('dateErr', true);  ok = false; } else showErr('dateErr', false);
   return ok;
 }
 
 // ── Submit ────────────────────────────────────────────────
 async function submitForm() {
+  if (submitting) return;                 // 중복 제출 방지
   if (!validate()) return;
 
-  // ★ 제출 직전 재확인: 동시 신청으로 인한 일정 중복을 방지하기 위해
-  //   화면에 표시된 캘린더 데이터를 믿지 않고 최신 상태를 다시 조회한다.
+  // 자동 입력 봇 차단용 숨은 칸: 사람이 보지 못하는 칸이 채워져 있으면 조용히 중단
+  if ($('website').value) return;
+
   const btn = $('submitBtn');
+  const resetBtn = () => {
+    submitting = false;
+    btn.disabled    = false;
+    btn.textContent = '신청서 제출하기';
+  };
+  submitting = true;
   btn.disabled    = true;
   btn.textContent = '예약 가능 여부 확인 중...';
 
-  await fetchCalendarEvents();
+  // ★ 제출 직전 재확인: 동시 신청으로 인한 일정 중복을 방지하기 위해
+  //   화면에 표시된 캘린더 데이터를 믿지 않고 최신 상태를 다시 조회한다.
+  //   조회에 실패하면 중복 여부를 알 수 없으므로 제출하지 않는다.
+  const fresh = await fetchCalendarEvents();
+  if (!fresh) {
+    resetBtn();
+    alert('예약 가능 여부를 확인하지 못했습니다.\n잠시 후 다시 시도해 주세요.');
+    return;
+  }
 
   if (rangeHasBlockedDate(checkIn, checkOut)) {
-    btn.disabled    = false;
-    btn.textContent = '신청서 제출하기';
+    resetBtn();
     alert('선택하신 기간 중 다른 신청과 겹치는 날짜가 발생했습니다.\n캘린더가 최신 상태로 갱신되었으니, 날짜를 다시 선택해 주세요.');
     clearSelection();
     return;
@@ -870,10 +964,11 @@ async function submitForm() {
 
   const { nights, cost } = calcStay(checkIn, checkOut);
 
+  // Make 01 시나리오가 읽는 항목 이름이므로 이름을 바꾸지 않음
   const payload = {
     name:        $('name').value.trim(),
     dept:        $('dept').value,
-    email:       $('email').value.trim(),
+    email:       $('email').value.trim().toLowerCase(),
     phone:       $('phone').value.trim(),
     checkIn:     toISO(checkIn),
     checkOut:    toISO(checkOut),
@@ -887,7 +982,7 @@ async function submitForm() {
   btn.textContent = '제출 중...';
 
   try {
-    const res = await fetch(CONFIG.webhookUrl, {
+    const res = await safeFetch(CONFIG.webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -896,8 +991,7 @@ async function submitForm() {
     if (!res.ok) throw new Error('웹훅 응답 오류: ' + res.status);
     showSuccess(payload);
   } catch (e) {
-    btn.disabled    = false;
-    btn.textContent = '신청서 제출하기';
+    resetBtn();
     alert('오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
   }
 }
@@ -919,7 +1013,7 @@ function showSuccess(p) {
 
   // 입력값을 그대로 화면에 넣으므로 innerHTML 대신 textContent 사용
   const box = $('successDetail');
-  box.innerHTML = '';
+  box.replaceChildren();
   rows.forEach(([k, v]) => {
     const row = document.createElement('div');
     row.className = 'detail-row';
